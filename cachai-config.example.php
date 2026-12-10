@@ -6,7 +6,7 @@
  */
 return [
     'groq_key'   => 'COLE_A_CHAVE_AQUI',
-    // 'model'      => 'llama-3.3-70b-versatile',
+    // 'model'      => 'openai/gpt-oss-120b',
     // 'origins'    => ['https://cachai.oxcio.com.br'],
     // 'passphrase' => '',     // opcional: senha exigida do site (Ajustes)
     // 'per_minute' => 20,     // pedidos por minuto, por IP
