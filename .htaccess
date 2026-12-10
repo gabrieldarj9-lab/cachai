@@ -1,0 +1,6 @@
+Options -Indexes
+# nunca servir a pasta do git nem arquivos de configuração
+RedirectMatch 404 /\.git
+<FilesMatch "^(cachai-config.*\.php|README\.md)$">
+  Require all denied
+</FilesMatch>

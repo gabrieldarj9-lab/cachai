@@ -810,6 +810,7 @@ function buildPrompt(text){
 function errCopy(e){
   switch(e&&e.code){
     case 'cancelled':return '';
+    case 'bad_pass':return 'A senha do servidor está ausente ou incorreta. Digite em Ajustes.';
     case 'bad_key':return 'O provedor recusou a chave. Confira ou gere outra em Ajustes.';
     case 'rate_limited':return 'Limite gratuito atingido por agora (pedidos por minuto ou por dia). Espere um pouco e tente de novo.';
     case 'sampling_disabled':return 'Para usar correção e conversa, cadastre uma chave gratuita em Ajustes.';
@@ -1139,10 +1140,24 @@ var CFGK='cachai.cfg';
 var PROV={
  groq:{name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions',model:'llama-3.3-70b-versatile',keyUrl:'https://console.groq.com/keys',kind:'oai',jsonMode:true},
  gemini:{name:'Google AI Studio (Gemini)',url:'https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent',model:'gemini-3.8-flash',keyUrl:'https://aistudio.google.com/apikey',kind:'gem'},
+ server:{name:'Servidor deste site (sem chave)',url:'',model:'',keyUrl:'',kind:'srv'},
  custom:{name:'Outro (compatível com OpenAI)',url:'',model:'',keyUrl:'',kind:'oai',jsonMode:false}
 };
-var CFG=(function(){try{var j=JSON.parse(localStorage.getItem(CFGK));if(j&&PROV[j.prov])return {prov:j.prov,key:String(j.key||''),model:String(j.model||''),url:String(j.url||'')}}catch(e){}return {prov:'groq',key:'',model:'',url:''}})();
-function saveCfg(){try{localStorage.setItem(CFGK,JSON.stringify(CFG))}catch(e){}}
+var CFGFRESH=true;
+var CFG=(function(){try{var raw=localStorage.getItem(CFGK);if(raw!==null)CFGFRESH=false;var j=JSON.parse(raw);if(j&&PROV[j.prov])return {prov:j.prov,key:String(j.key||''),model:String(j.model||''),url:String(j.url||''),pass:String(j.pass||'')}}catch(e){}return {prov:'groq',key:'',model:'',url:'',pass:''}})();
+var SRV={ok:false,needsPass:false};
+function probeServer(){
+  try{
+    fetch('api.php',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){
+      if(j&&j.cachai===true&&j.configured===true){
+        SRV.ok=true;SRV.needsPass=!!j.needs_pass;
+        if(CFGFRESH&&!CFG.key)CFG.prov='server';
+        renderAll();
+      }
+    }).catch(function(){});
+  }catch(e){}
+}
+function saveCfg(){try{localStorage.setItem(CFGK,JSON.stringify(CFG));CFGFRESH=false}catch(e){}}
 function parseJson(t){
   t=String(t||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
   try{return JSON.parse(t)}catch(e){}
@@ -1157,7 +1172,27 @@ function httpErr(st,txt){
   if(st===429)return {code:'rate_limited',status:st};
   return {code:'http',status:st,msg:m};
 }
+function srvJson(prompt,opt){
+  var headers={'Content-Type':'application/json'};if(CFG.pass)headers['X-Cachai-Pass']=CFG.pass;
+  return fetch('api.php',{method:'POST',headers:headers,body:JSON.stringify({prompt:prompt}),signal:opt&&opt.signal}).then(function(r){
+    return r.text().then(function(t){
+      var j=null;try{j=JSON.parse(t)}catch(e){}
+      if(!r.ok){
+        if(r.status===401)throw {code:'bad_pass'};
+        if(r.status===429)throw {code:'rate_limited',status:429};
+        throw {code:'http',status:r.status,msg:j&&j.message?String(j.message).slice(0,160):''};
+      }
+      if(!j||typeof j.text!=='string')throw {code:'invalid_json'};
+      return parseJson(j.text);
+    });
+  }).catch(function(e){
+    if(e&&e.name==='AbortError')throw {code:'cancelled'};
+    if(e instanceof TypeError)throw {code:'network'};
+    throw e;
+  });
+}
 function llmJson(prompt,opt){
+  if(CFG.prov==='server')return srvJson(prompt,opt);
   var P=PROV[CFG.prov],sig=opt&&opt.signal,model=CFG.model||P.model;
   function call(jsonMode){
     var url,headers={'Content-Type':'application/json'},body;
@@ -1188,7 +1223,7 @@ function llmJson(prompt,opt){
     throw e;
   });
 }
-function getLLM(){return CFG.key&&(CFG.prov!=='custom'||CFG.url)?{json:llmJson}:null}
+function getLLM(){if(CFG.prov==='server')return SRV.ok?{json:llmJson}:null;return CFG.key&&(CFG.prov!=='custom'||CFG.url)?{json:llmJson}:null}
 
 function mkTTS(){
   if(typeof window==='undefined'||!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return null;
@@ -1205,25 +1240,36 @@ function mkTTS(){
 
 function setMsg(t){var el=$('#setMsg');if(el)el.textContent=t||''}
 function renderSet(prov,note){
-  var pv=prov&&PROV[prov]?prov:CFG.prov,P=PROV[pv],same=pv===CFG.prov,h='';
-  h+='<p class="muted" style="margin:0">Cartas, provas e progresso não precisam de conta nem de IA. A correção de textos e as conversas usam uma IA gratuita com a sua própria chave de API. A chave fica só neste navegador.</p>';
-  h+='<form class="form" id="setForm"><label for="setProv">Provedor<select id="setProv">'+Object.keys(PROV).map(function(k){return '<option value="'+k+'"'+(k===pv?' selected':'')+'>'+esc(PROV[k].name)+'</option>'}).join('')+'</select></label>';
-  if(pv==='custom')h+='<label for="setUrl">Endereço da API (termina em /chat/completions)<input type="text" id="setUrl" autocomplete="off" spellcheck="false" value="'+esc(same?CFG.url:'')+'" placeholder="https://.../v1/chat/completions"></label>';
-  h+='<label for="setKey">Chave de API<input type="password" id="setKey" autocomplete="off" spellcheck="false" placeholder="'+(same&&CFG.key?'Chave salva. Digite para trocar.':'Cole a chave aqui')+'"></label>';
-  h+='<label for="setModel">Modelo<input type="text" id="setModel" autocomplete="off" spellcheck="false" value="'+esc(same?CFG.model:'')+'" placeholder="'+esc(P.model||'nome do modelo')+'"></label>';
-  if(P.keyUrl)h+='<p class="muted" style="margin:0;font-size:.9rem">Sem chave? <a href="'+P.keyUrl+'" target="_blank" rel="noopener noreferrer">Gere uma gratuita em '+esc(P.name)+'</a>. Os nomes de modelos gratuitos mudam de tempo em tempo: se der erro, troque o modelo aqui.</p>';
+  var avail=Object.keys(PROV).filter(function(k){return k!=='server'||SRV.ok||CFG.prov==='server'});
+  var pv=prov&&PROV[prov]&&avail.indexOf(prov)>=0?prov:(avail.indexOf(CFG.prov)>=0?CFG.prov:'groq'),P=PROV[pv],same=pv===CFG.prov,h='';
+  h+='<p class="muted" style="margin:0">Cartas, provas e progresso não precisam de conta nem de IA. A correção de textos e as conversas usam uma IA gratuita.'+(SRV.ok?' Este site já tem um servidor configurado, então você não precisa de chave.':' Cole a sua própria chave de API: ela fica só neste navegador.')+'</p>';
+  h+='<form class="form" id="setForm"><label for="setProv">Provedor<select id="setProv">'+avail.map(function(k){return '<option value="'+k+'"'+(k===pv?' selected':'')+'>'+esc(PROV[k].name)+'</option>'}).join('')+'</select></label>';
+  if(pv==='server'){
+    if(SRV.needsPass)h+='<label for="setPass">Senha do servidor<input type="password" id="setPass" autocomplete="off" spellcheck="false" placeholder="'+(same&&CFG.pass?'Senha salva. Digite para trocar.':'Digite a senha')+'"></label>';
+  }else{
+    if(pv==='custom')h+='<label for="setUrl">Endereço da API (termina em /chat/completions)<input type="text" id="setUrl" autocomplete="off" spellcheck="false" value="'+esc(same?CFG.url:'')+'" placeholder="https://.../v1/chat/completions"></label>';
+    h+='<label for="setKey">Chave de API<input type="password" id="setKey" autocomplete="off" spellcheck="false" placeholder="'+(same&&CFG.key?'Chave salva. Digite para trocar.':'Cole a chave aqui')+'"></label>';
+    h+='<label for="setModel">Modelo<input type="text" id="setModel" autocomplete="off" spellcheck="false" value="'+esc(same?CFG.model:'')+'" placeholder="'+esc(P.model||'nome do modelo')+'"></label>';
+    if(P.keyUrl)h+='<p class="muted" style="margin:0;font-size:.9rem">Sem chave? <a href="'+P.keyUrl+'" target="_blank" rel="noopener noreferrer">Gere uma gratuita em '+esc(P.name)+'</a>. Os nomes de modelos gratuitos mudam de tempo em tempo: se der erro, troque o modelo aqui.</p>';
+  }
   h+='<div class="row"><button class="primary" type="submit">Salvar</button><button class="ghost" type="button" data-act="settest">Testar conexão</button>'+(CFG.key?'<button class="ghost" type="button" data-act="setclear">Remover chave</button>':'')+'</div>';
   h+='<p id="setMsg" class="muted" role="status" style="margin:0">'+esc(note||'')+'</p></form>';
-  h+='<p class="note">Seus textos e conversas são enviados ao provedor escolhido. Em planos gratuitos, alguns provedores (como o Google, fora da Europa) podem usar esses dados para treinar modelos. Evite escrever dados pessoais sensíveis.</p>';
+  h+='<p class="note">Seus textos e conversas são enviados ao provedor de IA. Em planos gratuitos, alguns provedores (como o Google, fora da Europa) podem usar esses dados para treinar modelos. Evite escrever dados pessoais sensíveis.</p>';
   h+='<div class="sec"><h3>Backup do progresso</h3><p class="muted" style="margin:0">Seu progresso fica salvo neste navegador. Exporte um arquivo de vez em quando, e use a importação para levar tudo a outro aparelho.</p><div class="row"><button class="ghost" type="button" data-act="export">Exportar progresso</button><label class="ghost" for="impFile" style="display:inline-block;cursor:pointer">Importar arquivo<input type="file" id="impFile" accept=".json,application/json" style="position:absolute;left:-9999px"></label></div></div>';
   $('#view-set').innerHTML=h;
 }
 function saveSet(){
-  var pv=$('#setProv').value,P=PROV[pv],key=($('#setKey').value||'').trim(),model=($('#setModel').value||'').trim(),urlEl=$('#setUrl'),url=urlEl?urlEl.value.trim():'';
+  var pv=$('#setProv').value;
+  if(pv==='server'){
+    var pe=$('#setPass'),pass=pe?(pe.value||'').trim():'';
+    CFG={prov:'server',key:'',model:'',url:'',pass:pass||(CFG.prov==='server'?CFG.pass:'')};saveCfg();
+    renderSet('server','Salvo. Toque em “Testar conexão” para conferir.');return;
+  }
+  var key=($('#setKey').value||'').trim(),model=($('#setModel').value||'').trim(),urlEl=$('#setUrl'),url=urlEl?urlEl.value.trim():'';
   if(!key&&!(pv===CFG.prov&&CFG.key)){setMsg('Cole a chave de API para salvar.');return}
   if(pv==='custom'&&!/^https:\/\//.test(url)){setMsg('Informe o endereço da API começando com https://');return}
   if(pv==='custom'&&!model){setMsg('Informe o nome do modelo.');return}
-  CFG={prov:pv,key:key||CFG.key,model:model,url:pv==='custom'?url:''};saveCfg();
+  CFG={prov:pv,key:key||CFG.key,model:model,url:pv==='custom'?url:'',pass:''};saveCfg();
   renderSet(pv,'Salvo. Toque em “Testar conexão” para conferir.');
 }
 function testLLM(){
@@ -1258,6 +1304,7 @@ try{$('#writeBox').value=localStorage.getItem(DRAFTK)||''}catch(e){}
 renderPrompt();wc();buildQ();renderAll();
 tts=mkTTS();if(tts)renderAll();
 setSync('local');
+probeServer();
 })();
 </script>
 </body>
