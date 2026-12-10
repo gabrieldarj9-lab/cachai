@@ -931,7 +931,31 @@ function startTalk(i){
   CV={sc:sc,msgs:[],pendingMe:null,busy:false,over:false,sum:null,err:'',draft:'',goalDone:false,ctl:null};
   turn('');
 }
+var SR=(typeof window!=='undefined')&&(window.SpeechRecognition||window.webkitSpeechRecognition)||null,REC=null;
+function micStop(){if(REC){try{REC.stop()}catch(e){}REC=null}var b=$('#micBtn');if(b){b.textContent='Falar';b.setAttribute('aria-pressed','false')}}
+function micToggle(){
+  if(!SR||!CV||CV.busy||CV.over)return;
+  if(REC){micStop();return}
+  var ta=$('#talkIn'),b=$('#micBtn'),base=ta?ta.value:'',r=new SR();
+  r.lang='es-CL';r.interimResults=true;r.continuous=true;
+  r.onresult=function(ev){
+    var fin='',tmp='';
+    for(var i=0;i<ev.results.length;i++){var t=ev.results[i][0].transcript;if(ev.results[i].isFinal)fin+=t;else tmp+=t}
+    var v=(base?base.replace(/\s+$/,'')+' ':'')+(fin+tmp).trim();
+    if(ta){ta.value=v;CV.draft=v}
+  };
+  r.onerror=function(ev){
+    var m=ev&&ev.error;REC=null;
+    if(b){b.textContent='Falar';b.setAttribute('aria-pressed','false')}
+    if(m==='not-allowed'||m==='service-not-allowed'){CV.err='O navegador não deixou usar o microfone. Libere o microfone para este site e tente de novo.';renderTalk()}
+    else if(m==='no-speech'){}
+    else if(m&&m!=='aborted'){CV.err='Não consegui ouvir. Tente de novo ou digite.';renderTalk()}
+  };
+  r.onend=function(){if(REC===r){REC=null}var bb=$('#micBtn');if(bb){bb.textContent='Falar';bb.setAttribute('aria-pressed','false')}};
+  try{r.start();REC=r;if(b){b.textContent='Parar';b.setAttribute('aria-pressed','true')}}catch(e){REC=null}
+}
 function sendTalk(){
+  micStop();
   if(!CV||CV.busy||CV.over||CV.sum)return;
   var ta=$('#talkIn'),text=(ta?ta.value:(CV.draft||'')).trim();
   if(text.length<2)return;
@@ -1016,7 +1040,7 @@ function renderTalk(){
     h+='<div><button class="primary" type="button" data-act="tstart">Começar</button></div>';
   }else{
     h+='<div class="compose"><textarea id="talkIn" lang="es" spellcheck="false" aria-label="Sua resposta em espanhol" placeholder="Responda em espanhol. Enter envia, Shift+Enter quebra a linha."'+((CV.busy||CV.over)?' disabled':'')+'></textarea>'+
-      '<div class="row" style="justify-content:space-between"><button class="ghost" type="button" data-act="tfinish"'+((meCount()&&!CV.busy)?'':' disabled')+'>Encerrar e ver feedback</button><button class="primary" type="button" data-act="tsend"'+((CV.busy||CV.over)?' disabled':'')+'>Enviar</button></div></div>';
+      '<div class="row" style="justify-content:space-between"><span class="row"><button class="ghost" type="button" data-act="tfinish"'+((meCount()&&!CV.busy)?'':' disabled')+'>Encerrar e ver feedback</button>'+(SR?'<button class="ghost" type="button" data-act="tmic" id="micBtn" aria-pressed="false"'+((CV.busy||CV.over)?' disabled':'')+'>Falar</button>':'')+'</span><button class="primary" type="button" data-act="tsend"'+((CV.busy||CV.over)?' disabled':'')+'>Enviar</button></div></div>';
   }
   el.innerHTML=h;
   var ta=$('#talkIn');if(ta){ta.value=CV.draft||'';if(!CV.busy&&!CV.over)ta.focus()}
@@ -1090,9 +1114,10 @@ document.addEventListener('click',function(ev){
     case 'setclear':CFG.key='';saveCfg();return renderSet(null,'Chave removida deste navegador.');
     case 'export':return exportData();
     case 'tstart':return turn('');
+    case 'tmic':return micToggle();
     case 'tsend':return sendTalk();
-    case 'tfinish':return finishTalk();
-    case 'tback':if(CV&&CV.ctl)CV.ctl.abort();CV=null;return renderTalk();
+    case 'tfinish':micStop();return finishTalk();
+    case 'tback':micStop();if(CV&&CV.ctl)CV.ctl.abort();CV=null;return renderTalk();
     case 'tagain':var si=SCEN.indexOf(CV.sc);if(CV.ctl)CV.ctl.abort();return startTalk(si);
     case 'adderrs-w':addAllErrs('w');return renderResult(lastResult);
     case 'adderrs-t':addAllErrs('t');return renderTalk();
