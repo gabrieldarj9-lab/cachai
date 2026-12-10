@@ -272,6 +272,49 @@ label{font-weight:500;color:var(--muted)}
 .sync{border-top:1px solid var(--line)}
 details.add{border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.gk{display:none;font:inherit;font-size:.72rem;opacity:.7}
+/* ===== Desktop: barra lateral de navegação + áreas largas ===== */
+@media (min-width:1000px){
+  body{padding-block:28px 40px}
+  .wrap{max-width:1200px;display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:40px;align-items:start}
+  .top{grid-column:1;grid-row:1 / span 2;position:sticky;top:28px;padding:0}
+  .mark{font-size:2rem;padding:8px 16px 20px}
+  .tabs{flex-direction:column;gap:4px;border:0;margin:0;padding:0;overflow:visible}
+  .tab{display:flex;align-items:center;gap:12px;height:56px;padding:0 24px 0 16px;border-radius:28px;font-size:.9375rem;text-align:left}
+  .tab::before{content:"";width:24px;height:24px;flex:none;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+  .tab[aria-selected="true"]{background:var(--sc);color:var(--on-sc)}
+  .tab[aria-selected="true"]::after{display:none}
+  .tab[aria-selected="true"]:hover{background:color-mix(in srgb,var(--sc) 88%,var(--ink))}
+  main{grid-column:2;grid-row:1;min-width:0}
+  .sync{grid-column:2;grid-row:2}
+  .view{padding-top:4px}
+  #view-test,#view-talk,#view-prog,#view-set{max-width:880px}
+  /* Cartas: filtros à esquerda, carta no centro */
+  #view-cards{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);column-gap:32px;row-gap:16px;align-items:start}
+  #view-cards>*{grid-column:2;min-width:0}
+  #view-cards>.bar{grid-column:1;grid-row:1 / span 6;position:sticky;top:28px;flex-direction:column;align-items:stretch;max-height:calc(100vh - 56px);overflow:auto;padding-right:4px}
+  #view-cards .chips{flex:none}
+  #view-cards .bar .ghost{align-self:flex-start;order:-1}
+  #stage{max-width:760px}
+  .card{padding:36px 40px}
+  .grade{padding:14px 8px}
+  .gk{display:block;margin-top:2px}
+  #stage .grades{margin-top:12px}
+  /* Escrita: texto à esquerda, correção à direita */
+  #view-write{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;row-gap:16px;align-items:start}
+  #view-write>.prompt{grid-column:1 / -1}
+  #view-write>label,#view-write>.tools{grid-column:1}
+  #view-write>#result{grid-column:2;grid-row:2 / span 2;min-width:0}
+  #view-write #result .result{border-top:0;padding-top:0}
+  #writeBox{min-height:min(52vh,460px)}
+}
+#tab-cards{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 6h16v2H4zm2-4h12v2H6zm14 8H4a2 2 0 00-2 2v8a2 2 0 002 2h16a2 2 0 002-2v-8a2 2 0 00-2-2z'/%3E%3C/svg%3E")}
+#tab-test{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a10 10 0 100 20 10 10 0 000-20zm-2 15l-5-5 1.4-1.4L10 14.2l7.6-7.6L19 8z'/%3E%3C/svg%3E")}
+#tab-write{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z'/%3E%3C/svg%3E")}
+#tab-talk{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 2H4a2 2 0 00-2 2v18l4-4h14a2 2 0 002-2V4a2 2 0 00-2-2z'/%3E%3C/svg%3E")}
+#tab-prog{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z'/%3E%3C/svg%3E")}
+#tab-set{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z'/%3E%3C/svg%3E")}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:no-preference){.card{animation:rise .22s ease-out}@keyframes rise{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}}
 </style>
@@ -740,7 +783,7 @@ function renderStage(){
     if(c.exPt)h+='<p class="expt">'+esc(c.exPt)+'</p>';
     if(c.note)h+='<p class="note">'+esc(c.note)+'</p>';
     h+='</div></article><div class="grades" role="group" aria-label="Como foi?">';
-    for(var g=0;g<4;g++){var ns=sched(S.cards[c.id],g);h+='<button type="button" class="grade g'+g+'" data-grade="'+g+'">'+GL[g]+'<small>'+(g===0?'agora':lab(ns.i))+'</small></button>'}
+    for(var g=0;g<4;g++){var ns=sched(S.cards[c.id],g);h+='<button type="button" class="grade g'+g+'" data-grade="'+g+'">'+GL[g]+'<small>'+(g===0?'agora':lab(ns.i))+'</small><kbd class="gk" aria-hidden="true">'+(g+1)+'</kbd></button>'}
     h+='</div>';
   }else{
     h+='<div><button class="primary" type="button" data-act="reveal">Mostrar resposta<kbd>espaço</kbd></button></div></article>';
