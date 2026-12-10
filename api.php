@@ -22,7 +22,7 @@ foreach ([$base . '/cachai-config.php', __DIR__ . '/cachai-config.local.php'] as
     if (is_file($f)) { $c = include $f; if (is_array($c)) { $cfg = $c; break; } }
 }
 $key      = (string)($cfg['groq_key'] ?? getenv('GROQ_API_KEY') ?: '');
-$model    = (string)($cfg['model'] ?? 'llama-3.3-70b-versatile');
+$model    = (string)($cfg['model'] ?? 'openai/gpt-oss-120b');
 $upstream = (string)($cfg['upstream'] ?? 'https://api.groq.com/openai/v1/chat/completions');
 $origins  = $cfg['origins'] ?? ['https://cachai.oxcio.com.br'];
 $pass     = (string)($cfg['passphrase'] ?? '');
@@ -105,6 +105,10 @@ $body = [
     'max_tokens' => 1800,
     'response_format' => ['type' => 'json_object'],
 ];
+if (strpos($model, 'gpt-oss') !== false) { // modelo de raciocínio: pouco raciocínio, mais folga de tokens
+    $body['reasoning_effort'] = 'low';
+    $body['max_tokens'] = 4000;
+}
 [$res, $code] = call_ai($upstream, $key, $body);
 if ($res !== false && $code === 400) { // modelo sem JSON mode: tenta sem
     unset($body['response_format']);
